@@ -25,7 +25,9 @@ At Pezasys ERP I went from intern to Junior Associate. I worked on purchasing, g
 
 <img src="assets/learn.jpg" width="100%" alt="Perplexity poster: a person in red reads a book that opens into a field of stars, with the words There's always more to learn">
 
-Right now that means **penetration testing** with OWASP ZAP. I've also trained **deep learning** models, using LSTMs for time-series forecasting.
+- **Full-stack development:** React and TypeScript frontends, and REST APIs in FastAPI and Node.js backed by PostgreSQL and MongoDB. Recent work includes server-side sessions, Argon2 password hashing, rate limiting, Alembic migrations and Docker Compose deployment.
+- **Machine learning:** a bidirectional LSTM with attention, built in Keras and trained on satellite tracking data to forecast movement seven days ahead. Also linear and polynomial regression and Naive Bayes classifiers in scikit-learn.
+- **Application security:** web application penetration testing with OWASP ZAP, using its intercepting proxy, spider and active scanner.
 
 <p>
   <picture><source media="(prefers-color-scheme: dark)" srcset="assets/certificates-dark.svg"><img src="assets/certificates-light.svg" width="410" alt="Certifications: Deep Learning, NPTEL and IIT Ropar. Python for Data Science, AI and Development, IBM. Web Development, Internshala."></picture>
