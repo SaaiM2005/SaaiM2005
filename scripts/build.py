@@ -1,10 +1,12 @@
-"""Draws every image in the profile README. Standard library only.
+"""Draws the SVGs in the profile README. Standard library only.
 
   python3 scripts/build.py             redraw everything
-  python3 scripts/build.py activity    redraw only the contribution chart
+  python3 scripts/build.py activity    redraw only the stats and the graph
 
-The chart needs GITHUB_TOKEN; without it the existing chart files are kept.
+Stats need GITHUB_TOKEN; without it the existing stats files are kept.
 Type is stored as outlines (glyphs.json) because GitHub blocks web fonts in SVGs.
+Logo tiles come from github.com/tandpfun/skill-icons (MIT) and simpleicons.org.
+The dithered pictures come from art.py.
 """
 import json
 import os
@@ -16,176 +18,180 @@ from pathlib import Path
 HERE = Path(__file__).parent
 OUT = HERE.parent / "assets"
 FONTS = json.loads((HERE / "glyphs.json").read_text())
-ICONS = json.loads((HERE / "icons.json").read_text())
-DATA = json.loads((HERE / "tracks.json").read_text())
-USER = "SaaiM2005"
+TILES = json.loads((HERE / "tiles.json").read_text())
+USER, SINCE = "SaaiM2005", 2024
 
+# GitHub's own text, secondary text and border colours, so the art sits on the page.
 THEMES = {
-    "dark": dict(bg="#151914", ink="#F1EFE6", muted="#A3A698", faint="#4C5347", rule="#30362D", accent="#FF7A3D"),
-    "light": dict(bg="#F2EFE6", ink="#171A15", muted="#5A5E52", faint="#B4B3A2", rule="#D9D5C7", accent="#BF3F0B"),
+    "dark": dict(ink="#F0F3F6", muted="#9198A1", rule="#3D444D"),
+    "light": dict(ink="#1F2328", muted="#59636E", rule="#D1D9E0"),
 }
 
+PHRASES = ["Building. Learning. Shipping.", "Angular up front, PHP behind it.", "Training LSTMs on the side."]
 
-def width(s, size, font="text", track=0):
-    return sum(FONTS[font][c][0] / 1000 * size + track for c in s)
+STACK = (
+    "typescript javascript python java php c cpp html css react angular tailwindcss "
+    "vite nodejs expressjs fastapi flask laravel yii codeigniter mysql postgresql mongodb firebase "
+    "tensorflow keras scikitlearn pandas numpy docker git github ffmpeg cloudinary figma photoshop"
+).split()
+
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
 
-def text(x, y, s, size, fill, font="text", anchor="start", track=0):
-    w = width(s, size, font, track)
-    x -= {"start": 0, "middle": w / 2, "end": w}[anchor]
+def width(s, size, font="text"):
+    return sum(FONTS[font][c][0] for c in s) / 1000 * size
+
+
+def text(x, y, s, size, fill, font="text", anchor="start"):
+    x -= {"start": 0, "middle": 0.5, "end": 1}[anchor] * width(s, size, font)
     k, out = size / 1000, []
     for c in s:
         adv, d = FONTS[font][c]
         if d:
             out.append(f'<path transform="translate({x:.1f} {y:.1f}) scale({k:.4f})" d="{d}"/>')
-        x += adv * k + track
+        x += adv * k
     return f'<g fill="{fill}">{"".join(out)}</g>'
 
 
-def line(pts):
-    return "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in pts)
-
-
 def svg(name, theme, w, h, title, body, css=""):
-    t = THEMES[theme]
-    motion = f"<style>{css}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>" if css else ""
+    style = f"<style>{css}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}.caret{{display:none}}}}</style>" if css else ""
     (OUT / f"{name}-{theme}.svg").write_text(
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img">'
-        f"<title>{title}</title>{motion}"
-        f'<rect width="{w}" height="{h}" rx="8" fill="{t["bg"]}"/>{body}</svg>\n'
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img">'
+        f"<title>{title}</title>{style}{body}</svg>\n"
     )
 
 
-# --- hero: 95 osprey tracks, with one bird's round trip drawn on top ---
+def tile(key, theme, x, y, size):
+    box, inner = TILES[key][theme]
+    return f'<svg x="{x}" y="{y}" width="{size}" height="{size}" viewBox="{box}" fill="none">{inner}</svg>'
 
-def hero(theme, small):
-    t = THEMES[theme]
-    w, h = (400, 640) if small else (880, 500)
-    # Equirectangular, narrowed by cos(20 deg) so the continents keep their shape.
-    ppd = 5.4 if small else 6.3
-    cx, top = (222, 210) if small else (690, 28)
-    proj = lambda lon, lat: (cx + (lon + 78) * ppd * 0.94, top + (55 - lat) * ppd)
 
-    flock = "".join(line([proj(*p) for p in tr]) for tr in DATA["tracks"].values())
-    trip = [proj(lon, lat) for _, lon, lat in DATA["x0"]]
-    d = line(trip)
-    sx, sy = trip[0]
-    fx, fy = proj(*min(DATA["x0"], key=lambda q: q[2])[1:])
-
+def typing(theme):
+    """Types each phrase in turn. With reduced motion only the first one shows."""
+    t, w, h, size, key = THEMES[theme], 560, 40, 23, 0.055
+    slot = 4.2
+    total = slot * len(PHRASES)
     css = (
-        ".d{stroke-dasharray:1000;animation:d 7s cubic-bezier(.45,.05,.4,1) .4s both}"
-        "@keyframes d{from{stroke-dashoffset:1000}to{stroke-dashoffset:0}}"
-        ".b{animation:b 7s cubic-bezier(.45,.05,.4,1) .4s both}"
-        "@keyframes b{from{stroke-dashoffset:0}to{stroke-dashoffset:-1000}}"
+        f".g{{opacity:0;animation:g {total}s step-end infinite both}}.g0{{opacity:1}}@keyframes g{{0%{{opacity:1}}{100 / len(PHRASES) - 2:.2f}%,100%{{opacity:0}}}}"
+        f".k{{animation:k {total}s step-end infinite both}}@keyframes k{{0%{{opacity:0}}.01%{{opacity:1}}50%,100%{{opacity:0}}}}"
     )
-    b = [
-        f'<path d="{flock}" fill="none" stroke="{t["faint"]}" stroke-width=".7" stroke-linejoin="round" opacity=".75"/>',
-        f'<path class="d" pathLength="1000" d="{d}" fill="none" stroke="{t["accent"]}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>',
-        f'<path class="b" pathLength="1000" d="{d}" fill="none" stroke="{t["ink"]}" stroke-width="9" stroke-linecap="round" stroke-dasharray="0 2000" stroke-dashoffset="-1000"/>',
-    ]
-    if small:
-        b += [text(22, 68, "Sai", 60, t["ink"], "wide", track=-1.5), text(22, 124, "Mahajan", 60, t["ink"], "wide", track=-1.5),
-              text(24, 160, "Full-stack engineer working on", 18, t["ink"]), text(24, 184, "ERP systems and machine learning", 18, t["ink"])]
-        notes, ny, size = ["One osprey, tracked", "by satellite: north to", "south and back,", "July 1996 to April 1997"], 538, 15
-        nx = 24
-        lab = 14
-    else:
-        b += [text(38, 116, "Sai", 80, t["ink"], "wide", track=-2.5), text(38, 191, "Mahajan", 80, t["ink"], "wide", track=-2.5),
-              text(42, 236, "Full-stack engineer working on", 21, t["ink"]), text(42, 264, "ERP systems and machine learning", 21, t["ink"])]
-        notes, ny, size, nx = ["One osprey, tracked by satellite: north to south", "and back, July 1996 to April 1997. The grey lines", "are other birds from the data I model."], 420, 14, 42
-        lab = 13
-    b += [text(nx, ny + i * size * 1.45, s, size, t["muted"]) for i, s in enumerate(notes)]
-    b += [text(sx - 12, sy - 10, "46\u00b0N", lab, t["accent"], "bold", "end"), text(fx + 14, fy + 18, "13\u00b0S", lab, t["accent"], "bold")]
-    svg("hero" + "-sm" * small, theme, w, h, "Sai Mahajan, full-stack engineer working on ERP systems and machine learning", "".join(b), css)
-
-
-# --- stack ---
-
-STACK = [
-    ("Languages", [("TypeScript", "typescript"), ("JavaScript", "javascript"), ("Python", "python"), ("Java", "openjdk"), ("PHP", "php"), ("C", "c"), ("C++", "cplusplus")]),
-    ("Frontend", [("Angular", "angular"), ("React", "react"), ("Tailwind CSS", "tailwindcss"), ("Vite", "vite"), ("HTML", "html5"), ("CSS", "css")]),
-    ("Backend", [("Node.js", "nodedotjs"), ("Express", "express"), ("FastAPI", "fastapi"), ("Flask", "flask"), ("Laravel", "laravel"), ("Yii2", "yii"), ("CodeIgniter", "codeigniter")]),
-    ("Databases", [("MySQL", "mysql"), ("PostgreSQL", "postgresql"), ("MongoDB", "mongodb"), ("Firebase", "firebase")]),
-    ("Machine learning", [("TensorFlow", "tensorflow"), ("Keras", "keras"), ("scikit-learn", "scikitlearn"), ("Pandas", "pandas"), ("NumPy", "numpy")]),
-    ("Tools", [("Git", "git"), ("GitHub", "github"), ("Docker", "docker"), ("FFmpeg", "ffmpeg"), ("Cloudinary", "cloudinary"), ("Figma", "figma"), ("Photoshop", "adobephotoshop")]),
-]
+    b = ""
+    for i, s in enumerate(PHRASES):
+        cw = width("a", size, "mono")
+        x0 = (w - cw * len(s)) / 2
+        run = len(s) * key / total * 100
+        css += f".c{i}{{animation:c{i} {total}s infinite both;animation-delay:{i * slot - total * (i > 0):.2f}s}}@keyframes c{i}{{0%{{transform:none;animation-timing-function:steps({len(s)})}}{run:.2f}%,100%{{transform:translateX({cw * len(s):.1f}px)}}}}"
+        start = i * slot - total * (i > 0)
+        chars = "".join(
+            f'<g class="k" style="animation-delay:{start + j * key:.3f}s">{text(x0 + j * cw, 27, c, size, t["muted"], "mono")}</g>' for j, c in enumerate(s) if c != " "
+        )
+        b += f'<g class="g g{i}" style="animation-delay:{start:.2f}s">{chars}<rect class="caret c{i}" x="{x0 + 2:.1f}" y="8" width="11" height="24" fill="{t["ink"]}"/></g>'
+    svg("typing", theme, w, h, " ".join(PHRASES), b, css)
 
 
 def stack(theme, small):
-    t = THEMES[theme]
-    w, m = (400, 22) if small else (880, 38)
-    x0, cols = (m, 2) if small else (212, 4)
-    col, row, icon, size = (w - m - x0) / cols, 42, 22, 17
-    y, b = 24, ""
-    for i, (label, items) in enumerate(STACK):
-        if i:
-            b += f'<path d="M{m} {y}H{w - m}" stroke="{t["rule"]}"/>'
-            y += 20
-        mid = y + row / 2
-        b += text(m, mid + 5.5, label, 16, t["accent"], "bold")
-        if small:
-            mid += 36
-            y += 36
-        for j, (name, key) in enumerate(items):
-            x, cy = x0 + j % cols * col, mid + j // cols * row
-            b += f'<path transform="translate({x:.1f} {cy - icon / 2:.1f}) scale({icon / 24:.4f})" fill="{t["ink"]}" d="{ICONS[key]}"/>'
-            b += text(x + icon + 11, cy + 6, name, size, t["ink"], "bold")
-        y += -(-len(items) // cols) * row + 20
-    svg("stack" + "-sm" * small, theme, w, y + 4, "Tech stack", b)
+    cols, size, gap = (6, 50, 14) if small else (12, 56, 14)
+    w = cols * (size + gap) - gap
+    rows = -(-len(STACK) // cols)
+    b = "".join(tile(k, theme, i % cols * (size + gap), i // cols * (size + gap), size) for i, k in enumerate(STACK))
+    svg("stack" + "-sm" * small, theme, w, rows * (size + gap) - gap, "Tech stack", b)
 
 
-# --- activity ---
-
-def fetch_weeks():
-    q = '{user(login:"%s"){contributionsCollection{contributionCalendar{weeks{contributionDays{contributionCount date}}}}}}' % USER
+def fetch_days():
+    this_year = date.today().year
+    parts = " ".join(
+        f'y{y}:contributionsCollection(from:"{y}-01-01T00:00:00Z",to:"{y}-12-31T23:59:59Z"){{contributionCalendar{{weeks{{contributionDays{{date contributionCount}}}}}}}}'
+        for y in range(SINCE, this_year + 1)
+    )
     req = urllib.request.Request(
         "https://api.github.com/graphql",
-        json.dumps({"query": q}).encode(),
+        json.dumps({"query": f'{{user(login:"{USER}"){{{parts}}}}}'}).encode(),
         {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "User-Agent": "profile-readme"},
     )
     with urllib.request.urlopen(req, timeout=30) as r:
-        weeks = json.load(r)["data"]["user"]["contributionsCollection"]["contributionCalendar"]["weeks"]
-    return [(k["contributionDays"][0]["date"], sum(d["contributionCount"] for d in k["contributionDays"])) for k in weeks]
+        years = json.load(r)["data"]["user"].values()
+    days = {d["date"]: d["contributionCount"] for y in years for k in y["contributionCalendar"]["weeks"] for d in k["contributionDays"]}
+    today = date.today().isoformat()
+    return sorted((d, n) for d, n in days.items() if d <= today)
 
 
-def activity(theme, small, weeks):
+def stats(theme, small, days):
     t = THEMES[theme]
-    w, h, m = (400, 220, 22) if small else (880, 220, 38)
-    weeks = weeks[-27:]
-    base, top = h - 46, 66
-    step = (w - 2 * m) / len(weeks)
-    peak = max(n for _, n in weeks) or 1
-    b = text(m, 38, "Contributions per week, last six months", 16, t["ink"], "bold")
-    best = max(range(len(weeks)), key=lambda i: weeks[i][1])
-    month, last_x = None, -99
-    for i, (day, n) in enumerate(weeks):
-        x, bh = m + i * step, n / peak * (base - top)
-        fill = t["accent"] if i == best and n else t["muted"]
-        b += f'<rect x="{x:.1f}" y="{base - max(bh, 2):.1f}" width="{step * .68:.1f}" height="{max(bh, 2):.1f}" rx="1.5" fill="{fill if n else t["rule"]}"/>'
+    run = best = 0
+    for _, n in days:
+        run = run + 1 if n else 0
+        best = max(best, run)
+    cells = [(sum(n for _, n in days), "Contributions" if small else f"Contributions since {SINCE}"), (sum(n > 0 for _, n in days), "Active days"), (best, "Longest streak" if small else "Longest streak, days")]
+    w, b = (400 if small else 690), ""
+    cell = w / 3
+    for i, (n, label) in enumerate(cells):
+        x = cell * (i + 0.5)
+        b += text(x, 48, str(n), 44, t["ink"], "bold", "middle") + text(x, 80, label, 15 if small else 16, t["muted"], anchor="middle")
+        if i:
+            b += f'<path d="M{x - cell / 2:.1f} 12V84" stroke="{t["rule"]}"/>'
+    svg("stats" + "-sm" * small, theme, w, 96, ", ".join(f"{label}: {n}" for n, label in cells), b)
+
+
+def graph(theme, small, days):
+    """Weekly totals as a line, over a dithered fill that thins towards the axis."""
+    t = THEMES[theme]
+    n_weeks = 26
+    days = days[-7 * n_weeks:]
+    weeks = [(days[i][0], sum(n for _, n in days[i:i + 7])) for i in range(0, len(days), 7)]
+    w, h = (400, 220) if small else (880, 240)
+    left, right, top, base = 30, w - 8, 16, h - 34
+    peak = max(max(n for _, n in weeks), 1)
+    lim = next(m for m in (5, 10, 20, 40, 60, 80, 100, 150, 200, 400, 1000, 10**6) if m >= peak)
+    px = lambda i: left + 8 + i * (right - left - 12) / (len(weeks) - 1)
+    py = lambda n: base - n / lim * (base - top)
+    pts = [(px(i), py(n)) for i, (_, n) in enumerate(weeks)]
+
+    b = ""
+    for n in (0, lim // 2, lim):
+        b += f'<path d="M{left} {py(n):.1f}H{right}" stroke="{t["rule"]}"/>' + text(left - 8, py(n) + 4.5, str(n), 13, t["muted"], anchor="end")
+    cell, dots = 4, ""
+    for gx in range(int((right - left) / cell)):
+        x = left + gx * cell + 2
+        if not pts[0][0] <= x <= pts[-1][0]:
+            continue
+        i = min(int((x - pts[0][0]) / (pts[1][0] - pts[0][0])), len(pts) - 2)
+        f = (x - pts[i][0]) / (pts[i + 1][0] - pts[i][0])
+        y0 = pts[i][1] + f * (pts[i + 1][1] - pts[i][1])
+        for gy in range(int((base - y0) / cell)):
+            y = base - (gy + 1) * cell
+            if (y0 < y) and 0.75 * (base - y) / (base - top) + 0.06 > (BAYER[gy % 4][gx % 4] + 0.5) / 16:
+                dots += f"M{x} {y}h2.4v2.4h-2.4z"
+    b += f'<path d="{dots}" fill="{t["muted"]}"/>'
+    b += f'<path d="M{"L".join(f"{x:.1f} {y:.1f}" for x, y in pts)}" fill="none" stroke="{t["ink"]}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>'
+    month, last = None, -99
+    for i, (day, _) in enumerate(weeks):
         mo = date.fromisoformat(day).strftime("%b")
-        if mo != month and x - last_x > 36 and x < w - m - 24:
-            b += text(x, base + 24, mo, 13, t["muted"])
-            last_x = x
+        if mo != month and px(i) - last > 40 and px(i) < right - 26:
+            b += text(px(i), base + 24, mo, 13, t["muted"])
+            last = px(i)
         month = mo
-    if weeks[best][1]:
-        b += text(m + best * step + step * .34, base - (base - top) - 7, str(weeks[best][1]), 14, t["accent"], "bold", "middle")
-    svg("activity" + "-sm" * small, theme, w, h, "Contributions per week", b)
+    svg("graph" + "-sm" * small, theme, w, h, "Contributions per week, last six months", b)
 
 
 def main():
     OUT.mkdir(exist_ok=True)
     only_activity = sys.argv[1:] == ["activity"]
-    weeks = fetch_weeks() if os.environ.get("GITHUB_TOKEN") else None
-    if only_activity and not weeks:
+    days = fetch_days() if os.environ.get("GITHUB_TOKEN") else None
+    if only_activity and not days:
         sys.exit("GITHUB_TOKEN is not set")
     for theme in THEMES:
-        for small in (False, True):
-            if weeks:
-                activity(theme, small, weeks)
-            if only_activity:
-                continue
-            hero(theme, small)
-            stack(theme, small)
+        if days:
+            stats(theme, False, days)
+            stats(theme, True, days)
+            graph(theme, False, days)
+            graph(theme, True, days)
+        if only_activity:
+            continue
+        typing(theme)
+        stack(theme, False)
+        stack(theme, True)
+        for key in ("linkedin", "gmail"):
+            svg(key, theme, 48, 48, key.capitalize(), tile(key, theme, 0, 0, 48))
 
 
 if __name__ == "__main__":

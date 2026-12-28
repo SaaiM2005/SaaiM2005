@@ -1,4 +1,4 @@
-name: Redraw contribution chart
+name: Redraw contribution stats
 
 on:
   schedule:
@@ -22,5 +22,5 @@ jobs:
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Redraw contribution chart"
+          git commit -m "Redraw contribution stats"
           git push
