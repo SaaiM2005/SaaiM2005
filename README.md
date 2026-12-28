@@ -1,53 +1,38 @@
-<div align="center">
-  <img height="150" src="https://user-images.githubusercontent.com/90236635/232446433-d5540fa2-fe28-4bb8-b929-cdb51fe61336.gif"  />
-</div>
+<p>
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/hero-sm-dark.svg">
+    <source media="(max-width: 600px)" srcset="assets/hero-sm-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
+    <img src="assets/hero-light.svg" width="100%" alt="Sai Mahajan, full-stack engineer working on ERP systems and machine learning. Behind the name, the satellite track of an osprey flying from 46 degrees north to 13 degrees south and back.">
+  </picture>
+</p>
 
-###
+I'm a Junior Associate at Pezasys ERP, where I build the purchasing, goods receipt and invoicing modules. I started there as an intern in December 2025 and have shipped more than 95 features since, including the Purchase Invoice module, which I wrote from scratch.
 
-<div align="center">
-  <a href="https://www.linkedin.com/in/sai-mahajan-3a998224a/" target="_blank">
-    <img src="https://img.shields.io/static/v1?message=LinkedIn&logo=linkedin&label=&color=0077B5&logoColor=white&labelColor=&style=for-the-badge" height="25" alt="linkedin logo"  />
-  </a>
-  <a href="mahajansai156@gmail.com" target="_blank">
-    <img src="https://img.shields.io/static/v1?message=Gmail&logo=gmail&label=&color=D14836&logoColor=white&labelColor=&style=for-the-badge" height="25" alt="gmail logo"  />
-  </a>
-</div>
+I studied computer science with a focus on AI and machine learning at DKTE, and build my own projects alongside the job.
 
-###
+**[LinkedIn](https://www.linkedin.com/in/sai-mahajan-3a998224a/)** &nbsp;&nbsp; **[mahajansai156@gmail.com](mailto:mahajansai156@gmail.com)**
 
-###
+## Tech stack
 
-<h2 align="center">🛠 Language and tools</h2>
+<p>
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/stack-sm-dark.svg">
+    <source media="(max-width: 600px)" srcset="assets/stack-sm-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/stack-dark.svg">
+    <img src="assets/stack-light.svg" width="100%" alt="Tech stack. Languages: TypeScript, JavaScript, Python, Java, PHP, C, C++. Frontend: Angular, React, Tailwind CSS, Vite, HTML, CSS. Backend: Node.js, Express, FastAPI, Flask, Laravel, Yii2, CodeIgniter. Databases: MySQL, PostgreSQL, MongoDB, Firebase. Machine learning: TensorFlow, Keras, scikit-learn, Pandas, NumPy. Tools: Git, GitHub, Docker, FFmpeg, Cloudinary, Figma, Photoshop.">
+  </picture>
+</p>
 
-###
+## Lately
 
-<div align="center">
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/c/c-original.svg" height="40" alt="c logo"  />
-  <img width="12" />
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/cplusplus/cplusplus-original.svg" height="40" alt="cplusplus logo"  />
-  <img width="12" />
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/java/java-original.svg" height="40" alt="java logo"  />
-  <img width="12" />
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/mysql/mysql-original.svg" height="40" alt="mysql logo"  />
-  <img width="12" />
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/html5/html5-original.svg" height="40" alt="html5 logo"  />
-  <img width="12" />
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/css3/css3-original.svg" height="40" alt="css3 logo"  />
-  <img width="12" />
-  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/photoshop/photoshop-plain.svg" height="40" alt="photoshop logo"  />
-</div>
+<p>
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/activity-sm-dark.svg">
+    <source media="(max-width: 600px)" srcset="assets/activity-sm-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/activity-dark.svg">
+    <img src="assets/activity-light.svg" width="100%" alt="Bar chart of my GitHub contributions per week over the last six months.">
+  </picture>
+</p>
 
-###
-
-<h3 align="center">🔥   My Stats :</h3>
-
-###
-
-<div align="center">
-  <img src="https://github-readme-stats.vercel.app/api?username=SaaiM2005&hide_title=false&hide_rank=false&show_icons=true&include_all_commits=true&count_private=true&disable_animations=false&theme=dracula&locale=en&hide_border=false&order=1" height="150" alt="stats graph"  />
-  <img src="https://github-readme-stats.vercel.app/api/top-langs?username=SaaiM2005&locale=en&hide_title=false&layout=compact&card_width=320&langs_count=5&theme=dracula&hide_border=false&order=2" height="150" alt="languages graph"  />
-  <img src="https://streak-stats.demolab.com?user=SaaiM2005&locale=en&mode=daily&theme=dracula&hide_border=false&border_radius=5&order=3" height="150" alt="streak graph"  />
-  <img src="https://github-readme-activity-graph.vercel.app/graph?username=SaaiM2005&radius=16&theme=react&area=true&order=5" height="300" alt="activity-graph graph"  />
-</div>
-
-###
+<sub>Osprey tracks: Martell, <i>Osprey in North and South America 1995-2002</i>. Every image here is drawn by <a href="scripts/build.py">one Python script</a>, and the chart redraws itself each week.</sub>
