@@ -25,8 +25,6 @@ At Pezasys ERP I went from intern to Junior Associate. I worked on purchasing, g
 
 <img src="assets/learn.jpg" width="100%" alt="Perplexity poster: a person in red reads a book that opens into a field of stars, with the words There's always more to learn">
 
-<sub>Poster by Perplexity</sub>
-
 Right now that means **penetration testing** with OWASP ZAP. I've also trained **deep learning** models, using LSTMs for time-series forecasting.
 
 <p>
