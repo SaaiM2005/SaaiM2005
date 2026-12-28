@@ -3,7 +3,7 @@
   python3 scripts/art.py
 
 Both scenes are ray-marched signed distance fields, reduced to one bit per pixel
-against a fixed blue-noise mask so the dots stay put while the shuttle turns.
+against a fixed blue-noise mask so the dots stay put while the shapes move.
 """
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -37,45 +37,59 @@ def rot(axis, a):
     return np.array({"x": [[1, 0, 0], [0, c, -s], [0, s, c]], "y": [[c, 0, s], [0, 1, 0], [-s, 0, c]], "z": [[c, -s, 0], [s, c, 0], [0, 0, 1]]}[axis])
 
 
-def capsule(p, a, b, r):
-    a, b = np.array(a, float), np.array(b, float)
-    h = np.clip(((p - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
-    return np.linalg.norm(p - a - h[..., None] * (b - a), axis=-1) - r
-
-
 def box(p, size, r=0.0):
     q = np.abs(p) - (np.array(size) - r)
     return np.linalg.norm(np.maximum(q, 0), axis=-1) + np.minimum(q.max(-1), 0) - r
 
 
-def shuttle(p):
-    """Axis along x: cork at the origin, sixteen feathers opening towards +x."""
-    x, r = p[..., 0], np.hypot(p[..., 1], p[..., 2])
-    cork = np.where(x < 0, np.linalg.norm(p, axis=-1) - 0.5, np.maximum(r - 0.5, x - 0.38))
-    seg = 2 * np.pi / 16
-    a = (np.arctan2(p[..., 2], p[..., 1]) + seg / 2) % seg - seg / 2
-    out, t = r * np.cos(a) - (0.36 + 0.31 * x), r * np.sin(a)
-    quill = np.maximum(np.hypot(out, t) - 0.035, np.maximum(0.3 - x, x - 3.0))
-    half = np.clip(0.24 * np.sqrt(np.clip((3.25 - x) / 0.5, 0, 1)) * np.clip((x - 1.15) / 0.4, 0, 1), 0.001, 1)
-    vane = np.maximum.reduce([np.abs(out + 0.35 * t) - 0.02, np.abs(t) - half, 1.2 - x, x - 3.25])
-    rings = np.minimum.reduce([np.hypot(r - (0.36 + 0.31 * c), x - c) - 0.05 for c in (0.8, 1.15)])
-    return np.minimum.reduce([cork, quill * 0.8, vane * 0.7, rings])
+def browser(p):
+    return box(p, (1.95, 1.4, 0.16), 0.1)
 
 
-def racket(p):
-    """Head centred on the origin in the xy plane, handle running towards -x."""
-    x, y, z = p[..., 0], p[..., 1], p[..., 2]
-    ax, ay = 2.1, 1.65
-    k = np.sqrt((x / ax) ** 2 + (y / ay) ** 2) + 1e-6
-    ring = (k - 1) * k / (np.sqrt((x / ax**2) ** 2 + (y / ay**2) ** 2) + 1e-6)
-    frame = np.hypot(ring, z) - 0.12
-    pitch = 0.3
-    gx, gy = np.abs((x + pitch / 2) % pitch - pitch / 2), np.abs((y + pitch / 2) % pitch - pitch / 2)
-    strings = np.maximum(np.minimum(np.hypot(gx, z), np.hypot(gy, z)) - 0.024, ring)
-    shaft = capsule(p, (-2.1, 0, 0), (-5.2, 0, 0), 0.085)
-    cone = capsule(p, (-5.0, 0, 0), (-5.5, 0, 0), 0.17)
-    grip = capsule(p, (-5.6, 0, 0), (-9, 0, 0), 0.27 + 0.02 * np.sin(x * 14 + np.arctan2(z, y)))
-    return np.minimum.reduce([frame, strings, shaft, cone, grip * 0.8])
+def paint_browser(p, lit):
+    """A title bar with three buttons, then a page: heading, text, and a button."""
+    x, y, face = p[:, 0], p[:, 1], p[:, 2] > 0.13
+    ink = np.abs(y - 0.92) < 0.035
+    for i in range(3):
+        ink |= np.hypot(x + 1.6 - i * 0.28, y - 1.14) < 0.085
+    for cy, x0, x1, half in ((0.52, -1.6, 0.1, 0.12), (0.12, -1.6, -0.2, 0.045), (-0.12, -1.6, 0.0, 0.045), (-0.36, -1.6, -0.5, 0.045), (-0.86, -1.6, -0.7, 0.15)):
+        ink |= (np.abs(y - cy) < half) & (x > x0) & (x < x1)
+    ink |= (np.abs(x - 1.0) < 0.6) & (np.abs(y + 0.2) < 0.8) & ((np.abs(x - 1.0) > 0.53) | (np.abs(y + 0.2) > 0.73) | (np.abs(y + 0.2 - (x - 1.0) * 0.6) < 0.05))
+    return np.where(face, np.where(ink, 1.05, 0.0), lit)
+
+
+def chip(p):
+    """Lies in the xy plane with legs on all four sides."""
+    q = np.abs(p[..., :2])
+    side, along = q.max(-1), q.min(-1)
+    pitch = 0.36
+    a = np.abs(along % pitch - pitch / 2)
+    leg = np.maximum.reduce([a - 0.075, np.abs(side - 1.5) - 0.32, np.abs(p[..., 2] + 0.05) - 0.05, along - 1.08])
+    return np.minimum(box(p, (1.3, 1.3, 0.2), 0.06), np.minimum(leg * 0.8, box(p - np.array([0, 0, 0.2]), (0.68, 0.68, 0.12), 0.04)))
+
+
+def paint_chip(p, lit):
+    q = np.abs(p[:, :2]).max(1)
+    top = (p[:, 2] > 0.17) & (q < 1.24) & (q > 0.74)
+    trace = np.abs(np.abs(p[:, :2]).min(1) % 0.36 - 0.18) < 0.035
+    die = (p[:, 2] > 0.29) & (q < 0.62)
+    glyph = die & (((np.abs(p[:, 0]) + np.abs(p[:, 1]) - 0.38) < 0) & ((np.abs(p[:, 0]) + np.abs(p[:, 1])) > 0.24))
+    return np.where(glyph, 0.0, np.where(top, np.where(trace, 1.0, 0.12), lit))
+
+
+def database(p):
+    r, y = np.hypot(p[..., 0], p[..., 2]), p[..., 1]
+    disks = [np.maximum(r - 1.3, np.abs(y - c) - 0.36) for c in (-0.95, 0, 0.95)]
+    return np.minimum.reduce(disks + [np.maximum(r - 1.1, np.abs(y) - 1.2)])
+
+
+def paint_database(p, lit):
+    lamp = np.zeros(len(p), bool)
+    ang = np.arctan2(p[:, 0], p[:, 2])
+    for c in (-0.95, 0, 0.95):
+        lamp |= (np.abs(p[:, 1] - c) < 0.08) & (np.abs(np.abs(ang + 0.25) - 0.14) < 0.07)
+    side = np.hypot(p[:, 0], p[:, 2]) > 1.27
+    return np.where(lamp & side, 1.05, lit)
 
 
 def march(sdf, w, h, scale, centre, steps=90, depth=6.0, paint=None):
@@ -109,21 +123,31 @@ def dither(tone, mask, theme, noise):
     return v > t
 
 
-W, H = 460, 196
-TOP, BOTTOM = 12, 170
+W, H = 460, 150
+WIRE_Y = 84
 
 
 def banner_frame(i):
     a = 2 * np.pi * i / FRAMES
-    m = rot("z", 0.36) @ rot("y", 0.5) @ rot("x", a / 8)  # an eighth-turn is two feathers, so it loops
-    bob = np.array([0.05 * np.cos(a), 0.10 * np.sin(a), 0])
-    s = march(lambda p: shuttle((p - np.array([2.4, -0.1, 0]) - bob) @ m / 1.2) * 1.2, W, H, 32, (0, 0.05))
-    return s
-
-
-def racket_layer():
-    m = rot("z", 0.30) @ rot("y", 0.45) @ rot("x", -0.5)
-    return march(lambda p: racket((p - np.array([-2.45, 0.3, 0])) @ m), W, H, 32, (0, 0.05))
+    sway = 0.16 * np.sin(a)
+    parts = [
+        (browser, paint_browser, -4.75, 0.10 * np.sin(a), rot("x", 0.22).T @ rot("y", 0.5 + sway).T, 31),
+        (chip, paint_chip, 0.0, 0.10 * np.sin(a + 2.1), rot("x", -0.85) @ rot("z", 0.785 + 0.5 * sway), 31),
+        (database, paint_database, 4.75, 0.10 * np.sin(a + 4.2), rot("x", 0.42) @ rot("y", sway), 31),
+    ]
+    tone, mask = np.zeros((H, W)), np.zeros((H, W), bool)
+    for sdf, paint, cx, cy, m, scale in parts:
+        t, k = march(lambda p: sdf((p - np.array([cx, cy, 0])) @ m), W, H, scale, (0, 0.0), paint=lambda q, lit: paint((q - np.array([cx, cy, 0])) @ m, lit))
+        tone, mask = np.where(k, t, tone), mask | k
+    # Packets travel left to right, only where nothing covers the wire.
+    wire = np.zeros((H, W), bool)
+    for x in range(148, 316):
+        phase = (x - i * 28 / FRAMES) % 28
+        if x % 4 == 0:
+            wire[WIRE_Y : WIRE_Y + 2, x : x + 2] = True
+        if phase < 7:
+            wire[WIRE_Y - 2 : WIRE_Y + 4, x] = True
+    return tone, mask, wire & ~mask
 
 
 def window(size, box_, label):
@@ -175,22 +199,18 @@ def save(bits, theme, path):
 def main():
     noise = blue_noise()
     with ProcessPoolExecutor(4) as pool:
-        rk = pool.submit(racket_layer)
         frames = list(pool.map(banner_frame, range(FRAMES)))
-        rk = rk.result()
-    win = window((W, H), (166, 26, 300, 150), "rally.exe")
+    win = window((W, H), (163, 8, 297, 142), "stack.exe")
     # The computer, seen from slightly above, with a prompt on its screen.
     cam = rot("y", 0.5).T @ rot("x", 0.32).T
     cw, ch = 220, 220
     tone, mask = march(lambda p: computer(p @ cam.T), cw, ch, 47, (0, -0.35), paint=lambda q, lit: paint_screen(q @ cam.T, lit))
     for theme in INK:
         seq = []
-        for tone_s, mask_s in frames:
-            t = np.where(mask_s, tone_s, rk[0])
-            bits = dither(t, mask_s | rk[1], theme, noise) | win
-            bits = bits[TOP:BOTTOM]
+        for tone_s, mask_s, wire in frames:
+            bits = dither(tone_s, mask_s, theme, noise) | wire | win
             seq.append(save(bits, theme, None))
-        seq[0].save(OUT / f"banner-{theme}.gif", save_all=True, append_images=seq[1:], duration=90, loop=0, transparency=0, disposal=2, optimize=False)
+        seq[0].save(OUT / f"stack-{theme}.gif", save_all=True, append_images=seq[1:], duration=90, loop=0, transparency=0, disposal=2, optimize=False)
         save(dither(tone, mask, theme, noise), theme, OUT / f"computer-{theme}.png")
 
 
